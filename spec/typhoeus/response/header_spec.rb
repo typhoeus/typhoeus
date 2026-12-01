@@ -381,6 +381,33 @@ describe Typhoeus::Response::Header do
       expect(header.clear).to be(header)
     end
 
+    it "calls the block given to delete for a missing key only" do
+      expect(header.delete("a") { |key| "no #{key}" }).to eq("1")
+      expect(header.delete("missing") { |key| "no #{key}" }).to eq("no missing")
+      expect(header.delete("missing")).to be_nil
+    end
+
+    it "slices case insensitively" do
+      header["B"] = "2"
+
+      expect(header.slice("b", :A, "missing")).to eq("B" => "2", "A" => "1")
+      expect(header.slice("b", :A).keys).to eq(["B", "A"])
+    end
+
+    it "excepts case insensitively" do
+      header["B"] = "2"
+
+      expect(header.except("a", "missing")).to eq("B" => "2")
+      expect(header.except(:b)).to eq("A" => "1")
+      expect(header).to include("A", "B")
+    end
+
+    it "converts to a case insensitive proc" do
+      header["B"] = "2"
+
+      expect(%w[a B].map(&header)).to eq(["1", "2"])
+    end
+
     it "deletes with a block and keeps lookups in sync" do
       expect(header.delete_if { |key, _| key == "A" }).to be(header)
 
