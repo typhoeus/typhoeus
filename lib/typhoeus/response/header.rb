@@ -64,6 +64,8 @@ module Typhoeus
       end
 
       def delete(key)
+        return (yield key if block_given?) unless include?(key)
+
         value = self[key]
         delete_underlying_key(key)
         @sanitized.delete(convert_key(key))
@@ -174,6 +176,22 @@ module Typhoeus
 
       def assoc(key)
         @sanitized.assoc(convert_key(key))
+      end
+
+      def slice(*keys)
+        keys.each_with_object({}) do |key, sliced|
+          converted = convert_key(key)
+          __getobj__.each { |k, value| sliced[k] = value if convert_key(k) == converted }
+        end
+      end
+
+      def except(*keys)
+        converted = keys.map { |key| convert_key(key) }
+        __getobj__.reject { |key, _| converted.include?(convert_key(key)) }
+      end
+
+      def to_proc
+        method(:[]).to_proc
       end
 
       def values_at(*keys)
