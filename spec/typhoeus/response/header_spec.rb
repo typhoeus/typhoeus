@@ -321,6 +321,38 @@ describe Typhoeus::Response::Header do
     }.not_to raise_error
   end
 
+  describe "#slice, #except and #to_proc" do
+    let(:raw) { "A: 1\r\nB: 2" }
+
+    it "slices case insensitively" do
+      expect(header.slice("b", :A, "missing")).to eq("B" => "2", "A" => "1")
+      expect(header.slice("b", :A).keys).to eq(["B", "A"])
+    end
+
+    it "slices array values for duplicate headers" do
+      header = Typhoeus::Response::Header.new("Set-Cookie: a=1\r\nset-cookie: b=2")
+
+      expect(header.slice("SET-COOKIE")).to eq("set-cookie" => ["a=1", "b=2"])
+    end
+
+    it "keeps every stored key that matches, like to_h" do
+      header.transform_keys! { |key| key == "B" ? "a" : key }
+
+      expect(header.slice("a")).to eq("A" => "1", "a" => "2")
+      expect(header.slice("a")).to eq(header.to_h)
+    end
+
+    it "excepts case insensitively" do
+      expect(header.except("a", "missing")).to eq("B" => "2")
+      expect(header.except(:b)).to eq("A" => "1")
+      expect(header).to include("A", "B")
+    end
+
+    it "converts to a case insensitive proc" do
+      expect(%w[a B missing].map(&header)).to eq(["1", "2", nil])
+    end
+  end
+
   describe "mutation" do
     let(:raw) { "A: 1" }
 
@@ -379,6 +411,12 @@ describe Typhoeus::Response::Header do
 
     it "returns self from clear" do
       expect(header.clear).to be(header)
+    end
+
+    it "calls the block given to delete for a missing key only" do
+      expect(header.delete("a") { |key| "no #{key}" }).to eq("1")
+      expect(header.delete("missing") { |key| "no #{key}" }).to eq("no missing")
+      expect(header.delete("missing")).to be_nil
     end
 
     it "deletes with a block and keeps lookups in sync" do
