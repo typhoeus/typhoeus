@@ -16,13 +16,13 @@ jobs:
     runs-on: ${{ matrix.os }}-latest
     timeout-minutes: 10
     env:
-      BUNDLE_GEMFILE: Gemfile
+      BUNDLE_GEMFILE: ${{ matrix.gemfile || 'Gemfile' }}
       FARADAY_VERSION: ${{ matrix.faraday }}
     strategy:
       fail-fast: false
       matrix:
         include:
-        - { os: ubuntu, ruby-version: '2.6' }
+        - { os: ubuntu, ruby-version: '2.6', gemfile: gemfiles/ruby_2_6.gemfile }
         - { os: ubuntu, ruby-version: '2.7' }
         - { os: ubuntu, ruby-version: '3.0' }
         - { os: ubuntu, ruby-version: '3.1' }
@@ -31,7 +31,7 @@ jobs:
         - { os: ubuntu, ruby-version: '3.4' }
         - { os: ubuntu, ruby-version: '4.0' }
         - { os: ubuntu, ruby-version: '3.4', faraday: '~> 1.0' }
-        - { os: macos, ruby-version: '2.6' }
+        - { os: macos, ruby-version: '2.6', gemfile: gemfiles/ruby_2_6.gemfile }
         - { os: macos, ruby-version: '3.2' }
         - { os: macos, ruby-version: '4.0' }
         - { os: windows, ruby-version: '3.2' }

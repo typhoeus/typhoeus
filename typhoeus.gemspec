@@ -40,7 +40,7 @@ Gem::Specification.new do |s|
         select { |file| File.file?(file) }
     end
     files.reject do |file|
-      file.start_with?(*%w[. Gemfile Guardfile Rakefile perf spec])
+      file.start_with?(*%w[. Gemfile Guardfile Rakefile gemfiles perf spec])
     end
   end
   s.require_path = 'lib'

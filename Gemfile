@@ -10,8 +10,9 @@ group :development, :test do
   gem "rspec", "~> 3.0"
   gem "simplecov", "~> 0.22.0", :require => false
 
-  gem "sinatra", "~> 3.0"
-  gem "rack", "~> 2.2"
+  gem "sinatra", "~> 4.2"
+  gem "rack", "~> 3.0"
+  gem "rackup"
 
   # FARADAY_VERSION="~> 1.0" runs the suite against an older Faraday.
   faraday_version = ENV["FARADAY_VERSION"].to_s
