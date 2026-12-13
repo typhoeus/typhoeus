@@ -1,0 +1,34 @@
+# frozen_string_literal: true
+
+# Sinatra 4 requires Ruby >= 2.7.8, so the Ruby 2.6 jobs run the suite against
+# the last Sinatra and Rack releases that support it.
+source "https://rubygems.org"
+
+gemspec :path => ".."
+
+gem "json"
+gem "rake"
+
+group :development, :test do
+  gem "rspec", "~> 3.0"
+  gem "simplecov", "~> 0.22.0", :require => false
+
+  gem "sinatra", "~> 3.0"
+  gem "rack", "~> 2.2"
+
+  # FARADAY_VERSION="~> 1.0" runs the suite against an older Faraday.
+  faraday_version = ENV["FARADAY_VERSION"].to_s
+  gem "faraday", *(faraday_version.empty? ? [">= 1.0", "< 3.0"] : [faraday_version])
+  gem "dalli", "~> 3.0"
+
+  gem "webrick"
+  gem "logger"
+  gem "ostruct"
+
+  gem "redis", "~> 5.0"
+
+  unless ENV["CI"]
+    gem "guard-rspec", "~> 0.7"
+    gem "rb-fsevent", '~> 0.9.1'
+  end
+end

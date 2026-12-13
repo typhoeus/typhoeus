@@ -7,8 +7,23 @@ require 'sinatra/base'
 require 'rack/typhoeus'
 
 TESTSERVER = Sinatra.new do
+  # Test server: allow requests for arbitrary Host headers, such as the
+  # resolve list test, instead of answering them with a 403.
+  set :host_authorization, { :permitted_hosts => [] }
+
   set :logging, false
+  # The params decoder reads the request body. Buffer it so the routes can
+  # still read what the client sent.
+  use Rack::RewindableInput::Middleware if defined?(Rack::RewindableInput::Middleware)
   use Rack::Typhoeus::Middleware::ParamsDecoder
+
+  # Sinatra parses some request bodies before the route runs. Rewind so the
+  # routes can assert on the body that was actually sent.
+  def read_request_body
+    body = request.body
+    body.rewind if body.respond_to?(:rewind)
+    body.read
+  end
 
   post '/file' do
     {
@@ -113,7 +128,7 @@ TESTSERVER = Sinatra.new do
 
   get '/**' do
     sleep params["delay"].to_i if params.has_key?("delay")
-    request.env.merge!(:body => request.body.read).to_json
+    request.env.merge!(:body => read_request_body).to_json
   end
 
   head '/**' do
@@ -121,22 +136,22 @@ TESTSERVER = Sinatra.new do
   end
 
   put '/**' do
-    request.env.merge!(:body => request.body.read).to_json
+    request.env.merge!(:body => read_request_body).to_json
   end
 
   post '/**' do
-    request.env.merge!(:body => request.body.read).to_json
+    request.env.merge!(:body => read_request_body).to_json
   end
 
   delete '/**' do
-    request.env.merge!(:body => request.body.read).to_json
+    request.env.merge!(:body => read_request_body).to_json
   end
 
   patch '/**' do
-    request.env.merge!(:body => request.body.read).to_json
+    request.env.merge!(:body => read_request_body).to_json
   end
 
   options '/**' do
-    request.env.merge!(:body => request.body.read).to_json
+    request.env.merge!(:body => read_request_body).to_json
   end
 end
