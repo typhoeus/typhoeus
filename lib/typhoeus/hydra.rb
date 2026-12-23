@@ -91,6 +91,7 @@ module Typhoeus
     def initialize(options = {})
       @options = options.dup
       @multi_creation_failed = false
+      @finished_easy = nil
       self.max_concurrency = @options.fetch(:max_concurrency, 200)
     end
 
@@ -219,6 +220,27 @@ module Typhoeus
       @pending ||= {}
     end
 
+    # Remember an easy that was reset but cannot be pooled yet, because its
+    # on_complete callback is still running. Callbacks run one at a time and
+    # each one pools the previous easy first, so there is never more than one.
+    #
+    # @param [ Ethon::Easy ] easy The easy that is completing.
+    #
+    # @api private
+    attr_writer :finished_easy
+
+    # Put the finished easy, if there is one, into the pool. Only call this
+    # when it is no longer completing.
+    #
+    # @return [ void ]
+    #
+    # @api private
+    def pool_finished_easy
+      easy = @finished_easy
+      @finished_easy = nil
+      Pool.add(easy) if easy
+    end
+
     # Start the hydra run.
     #
     # @example Start hydra run.
@@ -242,6 +264,7 @@ module Typhoeus
       end
       raise
     ensure
+      pool_finished_easy
       finish_pending_after_error
       memory.clear
       pending.clear

@@ -228,6 +228,24 @@ module Typhoeus
 
     private
 
+    # Resets the easy from its on_complete callback and leaves it to the hydra
+    # to pool it. Ethon still uses the easy until the callback returns, so
+    # another thread must not be able to take it from the pool yet.
+    #
+    # @param [ Ethon::Easy ] easy The easy that is completing.
+    #
+    # @return [ void ]
+    def recycle_easy(easy)
+      return if released?
+
+      begin
+        recycled = Typhoeus::Pool.recycle(easy, :cleanup => !request.options[:resolve].nil?)
+        hydra.finished_easy = easy if recycled
+      ensure
+        @released = true
+      end
+    end
+
     # Sets on_complete callback on easy in order to be able to
     # track progress.
     #
@@ -257,10 +275,14 @@ module Typhoeus
         easy.on_progress(&callback)
       end
       easy.on_complete do |easy|
+        # Ethon runs these callbacks one at a time, so it is done with the
+        # easy that completed before this one.
+        hydra.pool_finished_easy if hydra
         begin
           request.finish(Response.new(easy.mirror.options))
         ensure
-          release_easy(easy)
+          # Without a hydra, Request#perform releases the easy.
+          recycle_easy(easy) if hydra
         end
         if hydra && !hydra.queued_requests.empty?
           hydra.dequeue_many
