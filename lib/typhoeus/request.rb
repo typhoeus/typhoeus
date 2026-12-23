@@ -410,9 +410,10 @@ module Typhoeus
       easy = easy_factory.get
       begin
         easy.perform
-      rescue Exception
-        easy_factory.release_easy(easy) unless easy_factory.released?
-        raise
+      ensure
+        # Not from on_complete: Ethon uses the easy until perform returns, and
+        # another thread can take it as soon as it is in the pool.
+        easy_factory.release_easy(easy)
       end
       response
     end

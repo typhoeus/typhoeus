@@ -16,21 +16,51 @@ module Typhoeus
     # Releases easy into the pool. The easy handle is
     # reset before it gets back in.
     #
+    # The easy must be idle: another thread can take it as soon as it is in
+    # the pool. From an on_complete callback, use {recycle} and call {add}
+    # after the callback returned.
+    #
     # @example Release easy.
     #   Typhoeus::Pool.release(easy)
     #
     # @example Clean up instead of pooling.
     #   Typhoeus::Pool.release(easy, :cleanup => true)
     def self.release(easy, cleanup: false)
+      add(easy) if recycle(easy, cleanup: cleanup)
+    end
+
+    # Reset the easy without making it available to other threads. This also
+    # writes its cookies to the configured jar.
+    #
+    # @example Reset an easy.
+    #   Typhoeus::Pool.recycle(easy)
+    #
+    # @return [ Boolean ] Whether the easy can be added to the pool.
+    def self.recycle(easy, cleanup: false)
       reset_after_fork
 
       if cleanup
         easy.cleanup
-        return
+        return false
       end
 
       clear_cookies(easy)
       easy.reset
+      true
+    rescue StandardError => e
+      # Ethon 0.19+ refuses to reset handles created before a fork.
+      raise unless defined?(Ethon::Errors::ForkSafety) && e.is_a?(Ethon::Errors::ForkSafety)
+      false
+    end
+
+    # Put a recycled easy into the pool, or free it when the pool is full.
+    #
+    # @example Add a recycled easy.
+    #   Typhoeus::Pool.add(easy)
+    #
+    # @return [ void ]
+    def self.add(easy)
+      reset_after_fork
 
       discarded = nil
       @mutex.synchronize do
@@ -41,9 +71,6 @@ module Typhoeus
         end
       end
       cleanup_discarded(discarded) if discarded
-    rescue StandardError => e
-      # Ethon 0.19+ refuses to reset handles created before a fork.
-      raise unless defined?(Ethon::Errors::ForkSafety) && e.is_a?(Ethon::Errors::ForkSafety)
     end
 
     # Return an easy from the pool.
@@ -173,12 +200,11 @@ module Typhoeus
       Typhoeus::Config.max_idle_easies if defined?(Typhoeus::Config)
     end
 
-    # Free an easy that does not fit into the pool. Some Ethon versions reject
-    # cleanup from an on_complete callback, which is where Typhoeus releases
-    # the easy. Raising there aborts the hydra run and leaves every other
-    # request without a response, so keep the reset handle pooled instead. The
-    # pool may temporarily exceed max_idle_easies; a later release or
-    # Pool.clear frees the handle.
+    # Free an easy that does not fit into the pool. Hydra can add easies from
+    # an on_complete callback. Raising there aborts the hydra run and leaves
+    # every other request without a response, so keep the reset handle pooled
+    # instead when Ethon rejects the cleanup. The pool may temporarily exceed
+    # max_idle_easies; a later release or Pool.clear frees the handle.
     def self.cleanup_discarded(easy)
       easy.cleanup
     rescue Ethon::Errors::EthonError

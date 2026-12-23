@@ -333,6 +333,59 @@ describe Typhoeus::Hydra do
   end
 
   describe "#run" do
+    context "when easies finish" do
+      let(:options) { { :max_concurrency => 1 } }
+      let(:requests) { Array.new(3) { Typhoeus::Request.new(TestServer.url) } }
+
+      before { requests.each { |request| hydra.queue(request) } }
+
+      it "pools them only after they finished completing" do
+        completing = []
+        allow(Typhoeus::Pool).to receive(:add).and_wrap_original do |add, easy|
+          completing << easy.instance_variable_get(:@completing)
+          add.call(easy)
+        end
+
+        hydra.run
+
+        expect(completing).to eq([false, false, false])
+      end
+
+      it "reuses them for queued requests" do
+        expect(Ethon::Easy).to receive(:new).at_most(:twice).and_call_original
+
+        hydra.run
+
+        expect(requests.map { |request| request.response.code }).to eq([200, 200, 200])
+      end
+
+      it "pools them when a callback raises" do
+        requests.first.on_complete { raise "boom" }
+
+        expect { hydra.run }.to raise_error("boom")
+
+        expect(Typhoeus::Pool.send(:easies).size).to eq(1)
+      end
+
+      it "writes cookies before the next request starts" do
+        jar = Tempfile.new("cookies")
+        jar.close
+        first = Typhoeus::Request.new("#{TestServer.host}/cookies-test", :cookiejar => jar.path)
+        cookies = nil
+        second = Typhoeus::Request.new(TestServer.url)
+        second.before { cookies = File.read(jar.path) }
+        hydra.abort
+        hydra.queue(first)
+        hydra.queue(second)
+
+        hydra.run
+
+        expect(cookies).to match(/\s+foo\s+bar$/)
+      ensure
+        jar.close! if jar
+      end
+    end
+
     it "finishes when a discarded easy cannot be cleaned up" do
       Typhoeus::Config.max_idle_easies = 0
       easy = Ethon::Easy.new

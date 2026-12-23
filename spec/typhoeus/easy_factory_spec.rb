@@ -326,17 +326,23 @@ describe Typhoeus::EasyFactory do
       easy_factory.easy.complete
     end
 
-    it "pushes easy back into the pool" do
+    it "hands the easy to the hydra instead of pooling it" do
       easy_factory.send(:set_callback)
       easy_factory.easy.complete
-      expect(Typhoeus::Pool.send(:easies)).to include(easy_factory.easy)
+      expect(Typhoeus::Pool.send(:easies)).to be_empty
+
+      easy_factory.hydra.pool_finished_easy
+      expect(Typhoeus::Pool.send(:easies)).to eq([easy_factory.easy])
     end
 
-    it "releases easy when finishing raises" do
+    it "hands the easy to the hydra when finishing raises" do
       easy_factory.send(:set_callback)
       allow(request).to receive(:finish).and_raise("boom")
-      expect(Typhoeus::Pool).to receive(:release)
       expect { easy_factory.easy.complete }.to raise_error("boom")
+      expect(Typhoeus::Pool.send(:easies)).to be_empty
+
+      easy_factory.hydra.pool_finished_easy
+      expect(Typhoeus::Pool.send(:easies)).to eq([easy_factory.easy])
     end
 
     it "adds next request" do

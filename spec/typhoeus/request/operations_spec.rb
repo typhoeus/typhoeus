@@ -42,6 +42,19 @@ describe Typhoeus::Request do
       request.run
     end
 
+    it "releases easy only after it finished completing" do
+      completing = nil
+      allow(Typhoeus::Pool).to receive(:add).and_wrap_original do |add, released|
+        completing = released.instance_variable_get(:@completing)
+        add.call(released)
+      end
+
+      request.run
+
+      expect(completing).to be(false)
+      expect(Typhoeus::Pool.send(:easies)).to eq([easy])
+    end
+
     it "releases easy when performing raises" do
       allow(easy).to receive(:perform).and_raise("boom")
       expect(Typhoeus::Pool).to receive(:release).with(easy, :cleanup => false)
