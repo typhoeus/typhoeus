@@ -458,6 +458,30 @@ describe Typhoeus::Response::Informations do
         expect(response.redirections.first.code).to eq(302)
       end
     end
+
+    context "when other responses precede the last one" do
+      let(:options) do
+        {
+          :response_headers =>
+            "HTTP/1.1 200 Connection established\r\n\r\n" \
+            "HTTP/1.1 302 Found\r\nLocation: /\r\n\r\n" \
+            "HTTP/1.1 103 Early Hints\r\nLink: </a.css>\r\n\r\n" \
+            "HTTP/1.1 200 OK\r\n"
+        }
+      end
+
+      it "returns only the redirects" do
+        expect(response.redirections.map(&:code)).to eq([302])
+      end
+    end
+
+    context "when a redirect is not followed" do
+      let(:options) { {:response_headers => "HTTP/1.1 302 Found\r\nLocation: /\r\n\r\n"} }
+
+      it "returns no redirection" do
+        expect(response.redirections).to eq([])
+      end
+    end
   end
 
   describe "chunked trailers" do

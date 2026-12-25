@@ -335,7 +335,13 @@ module Typhoeus
         return [] unless response_headers
 
         http_blocks = response_blocks.select { |block| block.start_with?("HTTP/") }
-        blocks = http_blocks.empty? ? response_blocks[0..-2] : http_blocks[0..-2]
+        blocks = if http_blocks.empty?
+          response_blocks[0..-2]
+        else
+          # Informational responses, a proxy's answer to CONNECT, and an
+          # authentication challenge precede the last response as well.
+          http_blocks[0..-2].grep(/\AHTTP\/\S+\s+3\d\d/)
+        end
         blocks.map { |header| Response.new(:response_headers => header) }
       end
 
